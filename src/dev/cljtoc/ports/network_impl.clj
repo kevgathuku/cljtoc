@@ -346,8 +346,8 @@
 
 (defn- announce-request
   "Build the tracker request map for one download. Pure given the
-   port: peer-id mints from the injected randomness port, so tests
-   assert on :port and ignore the id."
+   port: peer-id is the port's session-stable id, so every announce in
+   one session shares it."
   [network torrent-metadata progress]
   {:info-hash (:info-hash torrent-metadata)
    :peer-id (network/peer-id network)
@@ -360,7 +360,7 @@
    :num-want 200})
 
 (defrecord NetworkPort
-           [config peer-connections randomness-port]
+           [config peer-connections randomness-port peer-id-once]
 
   network/INetworkPort
   (connect-peer [network address]
@@ -440,10 +440,11 @@
       (catch Exception _ nil)))
 
   (peer-id [network]
-    "Return a fresh 20-byte peer-id from the injected randomness port.
-     Implementations of INetworkPort can satisfy this via any source of
-     randomness; the real port delegates to its :randomness-port."
-    (randomness/random-bytes (:randomness-port network) 20))
+    "This port's session-stable peer-id: realized once from a delay, so
+     concurrent first callers block on one randomness draw and every
+     announce and handshake in one session shares it. A new port mints
+     a new id."
+    @(:peer-id-once network))
 
   network/ITrackerPort
   (announce-to-url [network tracker-url request]
@@ -518,4 +519,4 @@
                     explicit-port)
                 (randomness-impl/create))
          opts (dissoc opts :randomness-port)]
-     (->NetworkPort (network/check-adapter-config opts) (atom {}) port))))
+     (->NetworkPort (network/check-adapter-config opts) (atom {}) port (delay (randomness/random-bytes port 20))))))

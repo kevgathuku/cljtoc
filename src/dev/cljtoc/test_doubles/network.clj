@@ -18,7 +18,8 @@
             connected-peers
             closed-peers
             responses
-            randomness-port]
+            randomness-port
+            peer-id-once]
 
   network/INetworkPort
   (connect-peer [_ address]
@@ -59,8 +60,8 @@
     (swap! closed-peers conj peer)
     nil)
 
-  (peer-id [_]
-    (randomness/random-bytes randomness-port 20))
+  (peer-id [this]
+    @(:peer-id-once this))
 
   network/ITrackerPort
   (announce-to-url [_ tracker-url request]
@@ -141,7 +142,7 @@
          closed (atom #{})
          randomness-port (get config :randomness-port (randomness-impl/create))
          config (dissoc config :randomness-port)]
-     (->MockNetworkPort (network/check-adapter-config config) #{} state closed state randomness-port))))
+     (->MockNetworkPort (network/check-adapter-config config) #{} state closed state randomness-port (delay (randomness/random-bytes randomness-port 20))))))
 
 (defn add-peer-response [mock-network peer-id message-type response]
   (swap! (:responses mock-network) assoc-in [peer-id message-type] response))
