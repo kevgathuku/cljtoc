@@ -360,7 +360,7 @@
    :num-want 200})
 
 (defrecord NetworkPort
-           [config peer-connections randomness-port cached-peer-id]
+           [config peer-connections randomness-port peer-id-once]
 
   network/INetworkPort
   (connect-peer [network address]
@@ -440,13 +440,11 @@
       (catch Exception _ nil)))
 
   (peer-id [network]
-    "This port's session-stable peer-id: minted once from the injected
-     randomness port, then cached, so every announce and handshake in
-     one session shares it. A new port mints a new id."
-    (or @(:cached-peer-id network)
-        (let [fresh (randomness/random-bytes (:randomness-port network) 20)]
-          (reset! (:cached-peer-id network) fresh)
-          fresh)))
+    "This port's session-stable peer-id: realized once from a delay, so
+     concurrent first callers block on one randomness draw and every
+     announce and handshake in one session shares it. A new port mints
+     a new id."
+    @(:peer-id-once network))
 
   network/ITrackerPort
   (announce-to-url [network tracker-url request]
@@ -521,4 +519,4 @@
                     explicit-port)
                 (randomness-impl/create))
          opts (dissoc opts :randomness-port)]
-     (->NetworkPort (network/check-adapter-config opts) (atom {}) port (atom nil)))))
+     (->NetworkPort (network/check-adapter-config opts) (atom {}) port (delay (randomness/random-bytes port 20))))))

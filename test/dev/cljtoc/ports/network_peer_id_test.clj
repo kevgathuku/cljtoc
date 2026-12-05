@@ -108,6 +108,22 @@
                                 (:peer-id (:request (second ours)))))
           "re-announces in one session present a stable peer"))))
 
+(deftest peer-id-concurrent-first-use-test
+  (testing "concurrent first calls draw once and share the id"
+    (let [calls (atom 0)
+          slow-randomness (reify randomness/IRandomnessPort
+                            (random-bytes [_ n]
+                              (let [k (swap! calls inc)]
+                                (Thread/sleep 50)
+                                (byte-array (repeat n (mod k 256))))))
+          port (network-impl/create {:randomness-port slow-randomness})
+          results (doall (pmap (fn [_] (vec (network/peer-id port)))
+                               (range 8)))]
+      (is (= 1 @calls)
+          "one randomness draw for the port's lifetime, however many threads arrive first")
+      (is (apply = results)
+          "every concurrent first caller sees the same id"))))
+
 (deftest peer-id-fresh-per-session-test
   (testing "a new port mints a new id"
     (let [first-id [1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20]
