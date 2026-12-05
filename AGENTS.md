@@ -115,6 +115,15 @@ Examples:
 
 The tool automatically formats files with cljfmt when it processes them.
 
+## Structural Clojure editing (clojure-mcp)
+
+MCP server `clojure-mcp` with the `:cli-assist` profile is connected (`pi mcp list` shows `clojure-mcp: connected, 8 tools`). It provides sexp-aware editing plus live eval: `clojure_edit`, `clojure_edit_replace_sexp`, `clojure_eval`, `list_nrepl_ports`, `paren_repair` (plus `deps_grep`, `deps_read`, `deps_list`).
+
+- ALL `.clj`/`.cljs`/`.cljc`/`.edn` edits go through `clojure_edit` (whole form, matched by `form_identifier` symbol + `form_type` — no line numbers, no old-text matching) or `clojure_edit_replace_sexp` (inner sexp via `match_form`/`new_form`). These are fallback editors; never edit Clojure files as raw text.
+- Verify every structural edit with `clojure_eval` (load with `:reload`, then call the changed var). Prerequisites: Clojure CLI with JDK 17+ and a running project nREPL (check `.nrepl-port`, or start one with `lein repl :headless` and note the port).
+- Plain text editing is only for non-Clojure files.
+- `clj-paren-repair` (from clojure-mcp-light via bbin) remains the safety valve for unbalanced delimiters; parens must never be repaired by hand. See `Clojure Parenthesis Repair` below.
+
 ## Structural edits (rewrite-clj)
 
 For multi-file structural campaigns (renames across the port seams, hint
@@ -125,7 +134,7 @@ printing stays balanced by construction. Single sites stay on the edit tool
 with small anchors plus `cljfmt fix`. Follow this ladder so the rule gets
 used instead of admired:
 
-- One known site: the edit tool. Its failures are loud (no match, no
+- One known site: `clojure_edit` / `clojure_edit_replace_sexp` (see above). Its failures are loud (no match, no
   change), which is what you want when you can already see the text.
 - Pattern-driven, multi-site change (rename across files, wrap every
   matching form, move blocks): one babashka script using the built-in
