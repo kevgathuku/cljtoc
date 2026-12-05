@@ -144,12 +144,14 @@
      Returns nil.")
 
   (peer-id [this]
-    "Return a fresh 20-byte peer-id for tracker announces and the peer
-    handshake. Implementations may use any source of randomness; the
-    caller does not care, only that it is a 20-byte byte array. Per
-    ADR-0011 the randomness port is the underlying source for the real
-    impl; the protocol method here exists so callers do not have to
-    reach into the concrete record to find the port."))
+    "Return this port's 20-byte peer-id for tracker announces and the
+    peer handshake: minted once from randomness on first use, then
+    stable for the port's lifetime, so every announce in one session
+    presents the same peer (Transmission parity, torrent-client-clj-0c9.17).
+    A new port (a new session) mints a new id. Per ADR-0011 the
+    randomness port is the underlying source for the real impl; the
+    protocol method here exists so callers do not have to reach into
+    the concrete record to find the port."))
 
 (defprotocol ITrackerPort
   "Abstraction for tracker communication operations."

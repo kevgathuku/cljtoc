@@ -70,6 +70,69 @@
       (is (utils/bytes-equal? (byte-array (repeat 20 42))
                               (network/peer-id custom-port))))))
 
+(deftest peer-id-stable-per-session-test
+  (testing "one port instance returns the same peer id on every call"
+    (let [first-id [11 22 33 44 55 66 77 88 99 0
+                    11 22 33 44 55 66 77 88 99 0]
+          second-id [99 99 99 99 99 99 99 99 99 99
+                     99 99 99 99 99 99 99 99 99 99]
+          port (mock-network/create
+                {:randomness-port
+                 (test-utils/scripted-randomness [first-id second-id])})]
+      (is (utils/bytes-equal? (byte-array first-id)
+                              (network/peer-id port)))
+      (is (utils/bytes-equal? (byte-array first-id)
+                              (network/peer-id port))
+          "a second announce in the same session must reuse the id, not consume fresh randomness")))
+
+  (testing "two announces through one mock share the request peer id"
+    (let [first-id [1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20]
+          second-id [21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40]
+          captured (atom [])
+          port (mock-network/create
+                {:randomness-port
+                 (test-utils/scripted-randomness [first-id second-id])
+                 :announce-to-url-capture captured
+                 :announce-to-url-responses
+                 {"http://tracker.example.com/announce" {:ok #{}}}})
+          torrent {:info-hash (byte-array (repeat 20 7))
+                   :announce "http://tracker.example.com/announce"}]
+      (network/announce port torrent {:downloaded 0 :left 100})
+      (network/announce port torrent {:downloaded 0 :left 100})
+      (is (= 2 (count (filter #(= "http://tracker.example.com/announce" (:url %)) @captured)))
+          "both announces reach our tracker (plus public fallbacks)")
+      (is (utils/bytes-equal? (byte-array first-id)
+                              (:peer-id (:request (first (filter #(= "http://tracker.example.com/announce" (:url %)) @captured))))))
+      (is (let [ours (filter #(= "http://tracker.example.com/announce" (:url %)) @captured)]
+            (utils/bytes-equal? (:peer-id (:request (first ours)))
+                                (:peer-id (:request (second ours)))))
+          "re-announces in one session present a stable peer"))))
+
+(deftest peer-id-fresh-per-session-test
+  (testing "a new port mints a new id"
+    (let [first-id [1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20]
+          second-id [21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40]
+          scripted (test-utils/scripted-randomness [first-id second-id])
+          first-port (mock-network/create {:randomness-port scripted})
+          second-port (mock-network/create {:randomness-port scripted})]
+      (is (utils/bytes-equal? (byte-array first-id)
+                              (network/peer-id first-port)))
+      (is (utils/bytes-equal? (byte-array second-id)
+                              (network/peer-id second-port))
+          "a new session (new port) must not reuse the old session's id")))
+
+  (testing "the real port is stable per instance too"
+    (let [first-id (vec (repeat 20 7))
+          second-id (vec (repeat 20 9))
+          port (network-impl/create
+                {:randomness-port
+                 (test-utils/scripted-randomness [first-id second-id])})]
+      (is (utils/bytes-equal? (byte-array first-id)
+                              (network/peer-id port)))
+      (is (utils/bytes-equal? (byte-array first-id)
+                              (network/peer-id port))
+          "the real port must reuse its minted id like the mock does"))))
+
 (deftest network-impl-create-with-randomness-port-test
   (testing "an absent :randomness-port defaults to a fresh SecureRandomRandomness"
     (let [port (network-impl/create)]
