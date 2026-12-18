@@ -68,6 +68,14 @@
 ;; Piece-state shape — partition invariant + index bounds (issue #40)
 ;; ============================================================================
 
+(defn- partition-sum-valid?
+  "Returns true if the partition invariant holds: needed + in-flight + verified = total-pieces."
+  [state]
+  (= (:total-pieces state)
+     (+ (count (:needed state))
+        (count (:in-flight state))
+        (count (:verified state)))))
+
 (defn- valid-partition?
   "Returns true when needed / in-flight / verified partition
   range(total-pieces): pairwise disjoint, jointly total-pieces large,
@@ -85,7 +93,7 @@
               (empty? (set/intersection needed in-flight))
               (empty? (set/intersection needed verified))
               (empty? (set/intersection in-flight verified))
-              (= total-pieces (+ (count needed) (count in-flight) (count verified)))
+              (partition-sum-valid? state)
               (every? (fn [member] (and (nat-int? member) (< member total-pieces)))
                       (concat needed in-flight verified))))))
 
@@ -177,14 +185,6 @@
   "Constructs a piece management error map."
   [error-kw message]
   {:error error-kw :message message})
-
-(defn- partition-sum-valid?
-  "Returns true if the partition invariant holds: needed + in-flight + verified = total-pieces."
-  [state]
-  (= (:total-pieces state)
-     (+ (count (:needed state))
-        (count (:in-flight state))
-        (count (:verified state)))))
 
 (defn- transition-fn-valid?
   "Validates the :fn contract for the piece-state transitions:
