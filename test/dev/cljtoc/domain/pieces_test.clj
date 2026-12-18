@@ -29,8 +29,7 @@
       (is (= #{} (:verified state)))))
   (testing "N=1 creates single-piece state"
     (let [state (pieces/initial-piece-state 1)]
-      (is (= #{0} (:needed state)))
-      (is (= 1 (pieces/needed-count state))))))
+      (is (= #{0} (:needed state))))))
 
 (deftest mark-in-flight-test
   (testing "piece in needed moves to in-flight"
@@ -40,13 +39,13 @@
       (let [state2 (:ok result)]
         (is (not (contains? (:needed state2) 2)))
         (is (contains? (:in-flight state2) 2))
-        (is (= 4 (pieces/needed-count state2)))
+        (is (= 4 (count (:needed state2))))
         (is (= 1 (count (:in-flight state2)))))))
   (testing "original state is unchanged after transition"
     (let [state (pieces/initial-piece-state 5)
           _     (pieces/mark-in-flight state 2)]
       (is (contains? (:needed state) 2))
-      (is (= 5 (pieces/needed-count state))))))
+      (is (= 5 (count (:needed state)))))))
 
 (deftest mark-verified-test
   (testing "in-flight piece moves to verified"
@@ -70,7 +69,7 @@
         (is (not (contains? (:in-flight state3) 2)))
         (is (contains? (:needed state3) 2))
         (is (= 0 (count (:in-flight state3))))
-        (is (= 5 (pieces/needed-count state3)))))))
+        (is (= 5 (count (:needed state3))))))))
 
 (deftest invalid-transitions-test
   (testing "mark-in-flight on already in-flight piece returns :invalid-transition"
@@ -140,7 +139,7 @@
          state1  (:ok (pieces/mark-in-flight state0 piece))
          state2v (:ok (pieces/mark-verified state1 piece))
          state2r (:ok (pieces/requeue-piece state1 piece))
-         sum     (fn [s] (+ (pieces/needed-count s)
+         sum     (fn [s] (+ (count (:needed s))
                             (count (:in-flight s))
                             (pieces/verified-count s)))]
      (and (= total (sum state0))
@@ -397,10 +396,10 @@
 (deftest single-piece-torrent-test
   (testing "torrent with exactly 1 piece — full lifecycle works"
     (let [state  (pieces/initial-piece-state 1)
-          _      (is (= 1 (pieces/needed-count state)))
+          _      (is (= 1 (count (:needed state))))
           _      (is (false? (pieces/complete? state)))
           state2 (:ok (pieces/mark-in-flight state 0))
-          _      (is (= 0 (pieces/needed-count state2)))
+          _      (is (= 0 (count (:needed state2))))
           _      (is (= 1 (count (:in-flight state2))))
           state3 (:ok (pieces/mark-verified state2 0))]
       (is (= 1 (pieces/verified-count state3)))
@@ -466,7 +465,7 @@
         (is (not (contains? (:verified state3) 2)))
         (is (contains? (:needed state3) 2))
         (is (= 0 (pieces/verified-count state3)))
-        (is (= 5 (pieces/needed-count state3)))))))
+        (is (= 5 (count (:needed state3))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; GROUP 7: ::piece-state shape (issue #40)
@@ -542,7 +541,6 @@
   (testing "every check-grade pieces fdef holds over generated inputs"
     (let [failures (test-utils/check-fdefs
                     '[dev.cljtoc.domain.pieces/initial-piece-state
-                      dev.cljtoc.domain.pieces/needed-count
                       dev.cljtoc.domain.pieces/verified-count
                       dev.cljtoc.domain.pieces/complete?
                       dev.cljtoc.domain.pieces/mark-in-flight

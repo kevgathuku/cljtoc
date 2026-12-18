@@ -13,7 +13,7 @@
 
     ;; Initialize state for a 512-piece torrent
     (def state (initial-piece-state 512))
-    (needed-count state)    ;; => 512
+    (count (:needed state)) ;; => 512
     (complete? state)       ;; => false
 
     ;; Transition a piece through the state machine
@@ -213,11 +213,6 @@
 ;; State Queries (US1)
 ;; ============================================================================
 
-(defn needed-count
-  "Returns the number of pieces still needed (not yet requested)."
-  [piece-state]
-  (count (:needed piece-state)))
-
 (defn verified-count
   "Returns the number of pieces that have been downloaded and verified."
   [piece-state]
@@ -301,11 +296,6 @@
            (and (= total-pieces (count needed))
                 (empty? in-flight)
                 (empty? verified))))
-
-(s/fdef needed-count
-  :args (s/cat :piece-state ::piece-state)
-  :ret  nat-int?
-  :fn   #(= (:ret %) (count (-> % :args :piece-state :needed))))
 
 (s/fdef verified-count
   :args (s/cat :piece-state ::piece-state)

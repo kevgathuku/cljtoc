@@ -88,16 +88,14 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 
 ### State Queries
 
-#### `needed-count` / `in-flight-count` / `verified-count`
+#### `verified-count`
 
 **Signatures**:
 ```clojure
-(needed-count piece-state)    -> nat-int
-(in-flight-count piece-state) -> nat-int
 (verified-count piece-state)  -> nat-int
 ```
 
-**Contract**: Return the cardinality of the respective sets. Never return negative values.
+**Contract**: Returns the number of verified pieces as a nonnegative integer.
 
 ---
 
