@@ -14,26 +14,45 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 
 ## Module: dev.cljtoc.domain.pieces
 
+### Records and constructors
+
+`PieceState` holds `total-pieces`, `needed`, `in-flight`, and `verified`. The last three fields are sets of piece indices. `Block` holds a `piece-index`, an `offset` within that piece, and a byte `length`.
+
+```clojure
+(->PieceState total-pieces needed in-flight verified) -> PieceState
+(map->PieceState field-map) -> PieceState
+(->Block piece-index offset length) -> Block
+(map->Block field-map) -> Block
+```
+
+The generated constructors create records without validating their fields. Use `initial-piece-state` to create a valid starting state. A valid `PieceState` has a positive `total-pieces` and three disjoint sets that together contain every index from `0` through `total-pieces - 1`. A valid `Block` has a nonnegative `piece-index` and `offset`, with `length` from 1 through 16,384 bytes.
+
+---
+
 ### State Initialization
 
 #### `initial-piece-state`
 
 **Signature**:
+
 ```clojure
 (initial-piece-state total-pieces) -> PieceState
 ```
 
 **Contract**:
+
 - **Input**: `total-pieces` — positive integer, number of pieces in torrent
 - **Output**: `PieceState` with all pieces in `needed`, `in-flight` and `verified` empty
 - **Precondition**: `total-pieces` ≥ 1 (enforced by spec precondition)
 
 **Invariants**:
+
 - `(count needed)` = `total-pieces`
 - `in-flight` = `#{}`
 - `verified` = `#{}`
 
 **Example**:
+
 ```clojure
 (initial-piece-state 3)
 ;; => #PieceState{:total-pieces 3 :needed #{0 1 2} :in-flight #{} :verified #{}}
@@ -46,15 +65,18 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `mark-in-flight`
 
 **Signature**:
+
 ```clojure
 (mark-in-flight piece-state piece-index) -> {:ok PieceState} | {:error keyword :message string}
 ```
 
 **Contract**:
+
 - Moves `piece-index` from `needed` → `in-flight`
 - **Error**: `:invalid-transition` if piece is not in `needed`
 
 **Invariants**:
+
 - `total-pieces` unchanged
 - `(+ needed in-flight verified)` count unchanged (= `total-pieces`)
 
@@ -63,11 +85,13 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `mark-verified`
 
 **Signature**:
+
 ```clojure
 (mark-verified piece-state piece-index) -> {:ok PieceState} | {:error keyword :message string}
 ```
 
 **Contract**:
+
 - Moves `piece-index` from `in-flight` → `verified`
 - **Error**: `:invalid-transition` if piece is not in `in-flight`
 
@@ -76,13 +100,31 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `requeue-piece`
 
 **Signature**:
+
 ```clojure
 (requeue-piece piece-state piece-index) -> {:ok PieceState} | {:error keyword :message string}
 ```
 
 **Contract**:
+
 - Moves `piece-index` from `in-flight` → `needed` (on download failure or cancellation)
 - **Error**: `:invalid-transition` if piece is not in `in-flight`
+
+---
+
+#### `requeue-verified`
+
+**Signature**:
+
+```clojure
+(requeue-verified piece-state piece-index) -> {:ok PieceState} | {:error :invalid-transition :message string}
+```
+
+**Contract**:
+
+- Moves `piece-index` from `verified` to `needed` when a resumed download no longer has the verified bytes in its piece cache.
+- Returns `:invalid-transition` if `piece-index` is absent from `verified`.
+- Preserves `total-pieces` and the partition of piece indices on success.
 
 ---
 
@@ -91,6 +133,7 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `complete?`
 
 **Signature**:
+
 ```clojure
 (complete? piece-state) -> boolean
 ```
@@ -102,11 +145,13 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `endgame?`
 
 **Signature**:
+
 ```clojure
 (endgame? piece-state threshold) -> boolean
 ```
 
 **Contract**:
+
 - Returns `true` when `(+ (count needed) (count in-flight)) <= threshold`
 - `threshold` is caller-supplied; recommended default is 20
 - A completed torrent (`complete? = true`) also satisfies endgame (remaining = 0 ≤ threshold)
@@ -118,11 +163,13 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `select-piece`
 
 **Signature**:
+
 ```clojure
 (select-piece piece-state peer-available all-peers-available) -> {:ok piece-index} | {:ok nil}
 ```
 
 **Contract**:
+
 - **Inputs**:
   - `piece-state` — current `PieceState`
   - `peer-available` — `#{nat-int}` set of piece indices this peer has
@@ -131,11 +178,13 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 - **Success** (nothing to request): `{:ok nil}`
 
 **Selection Rules**:
+
 1. Candidate pieces = intersection of `peer-available` and `(:needed piece-state)`
 2. For each candidate, count occurrences across `all-peers-available`
 3. Return the candidate with the minimum count (rarest); lowest piece index breaks ties
 
 **Examples**:
+
 ```clojure
 ;; peer has pieces 0, 2, 5; we need pieces 0, 1, 2, 3
 ;; all-peers: [{0 2 5} {2 3} {0 1 2}]
@@ -155,11 +204,13 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `select-pieces-endgame`
 
 **Signature**:
+
 ```clojure
 (select-pieces-endgame piece-state peer-available) -> {:ok [piece-index]}
 ```
 
 **Contract**:
+
 - Returns all pieces the peer has that are in `needed` OR `in-flight` (for duplicate requesting)
 - Used only when `(endgame? state threshold)` returns true
 - Result may be empty `{:ok []}` if peer has nothing remaining
@@ -168,14 +219,38 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 
 ### Block Decomposition
 
+#### `piece-length`
+
+**Signature**:
+
+```clojure
+(piece-length piece-index standard-piece-length total-length) -> nat-int
+```
+
+**Contract**:
+
+- `piece-index` is a nonnegative, zero-based index. `standard-piece-length` and `total-length` are positive byte counts.
+- Returns the smaller of the standard piece length and the bytes remaining at that index. Returns `0` when the index is beyond the torrent.
+
+**Example**:
+
+```clojure
+(piece-length 2 4 10) ; => 2
+(piece-length 3 4 10) ; => 0
+```
+
+---
+
 #### `piece-blocks`
 
 **Signature**:
+
 ```clojure
 (piece-blocks piece-index standard-piece-length total-length) -> {:ok [Block]} | {:error keyword :message string}
 ```
 
 **Contract**:
+
 - **Inputs**:
   - `piece-index` — nat-int, 0-based piece index
   - `standard-piece-length` — pos-int, bytes per piece from torrent metadata
@@ -184,6 +259,7 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 - **Error**: `:invalid-input` if `piece-index` is out of range (≥ ceil(total-length / standard-piece-length))
 
 **Invariants**:
+
 - All blocks have `length` ≤ 16,384
 - Blocks are ordered by `offset` ascending
 - Sum of all block lengths = actual piece length (standard or shorter for last piece)
@@ -192,6 +268,7 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 **Block size constant**: 16,384 bytes (16 KiB)
 
 **Examples**:
+
 ```clojure
 ;; 512 KiB piece → 32 blocks of 16 KiB each
 (piece-blocks 0 524288 1073741824)
@@ -211,7 +288,28 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 
 #### `assemble-piece`
 
-`assemble-piece` validates each received block before ordering it by offset. A malformed offset returns `{:error :invalid-block ...}`, including when other blocks have valid offsets.
+**Signature**:
+
+```clojure
+(assemble-piece blocks expected-length) -> {:ok byte-array} | {:error keyword :message string}
+```
+
+**Contract**:
+
+- `blocks` is a collection of maps with a nonnegative `:offset` and raw byte-array `:data`. `expected-length` is the positive byte length of the piece.
+- Validates every block before sorting by offset, so a malformed block returns an error even when other blocks have valid offsets. Input blocks may arrive out of order.
+- Returns `{:ok bytes}` when the blocks cover exactly `expected-length` bytes from offset `0`, without gaps or overlaps. The returned byte array contains the blocks in offset order.
+- Returns `:invalid-input` for an empty collection, `:invalid-block` for a malformed offset or data value, `:block-overflow` when a block extends past `expected-length`, `:gap-in-blocks` for a gap or overlap within the piece, and `:incomplete-piece` when the blocks stop short of `expected-length`.
+
+**Example**:
+
+```clojure
+(-> (assemble-piece [{:offset 2 :data (byte-array [3 4])}
+                     {:offset 0 :data (byte-array [1 2])}] 4)
+    :ok
+    vec)
+;; => [1 2 3 4]
+```
 
 ---
 
@@ -220,11 +318,13 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 #### `verify-piece`
 
 **Signature**:
+
 ```clojure
 (verify-piece piece-index assembled-bytes expected-hash) -> {:ok piece-index} | {:error :hash-mismatch ...}
 ```
 
 **Contract**:
+
 - **Inputs**:
   - `piece-index` — nat-int, identifies the piece being verified
   - `assembled-bytes` — byte array of all blocks assembled in order
@@ -234,10 +334,12 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 - **Input error**: `{:error :invalid-input :message "..."}` — empty bytes or wrong hash length
 
 **Invariants**:
+
 - On success, returned `piece-index` equals the input `piece-index`
 - Verification is pure: no I/O, always produces the same result for the same inputs
 
 **Examples**:
+
 ```clojure
 ;; Pass
 (verify-piece 42 correct-bytes expected-hash-from-torrent)
