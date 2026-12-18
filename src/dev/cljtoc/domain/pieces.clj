@@ -218,11 +218,6 @@
   [piece-state]
   (count (:needed piece-state)))
 
-(defn in-flight-count
-  "Returns the number of pieces currently being fetched from peers."
-  [piece-state]
-  (count (:in-flight piece-state)))
-
 (defn verified-count
   "Returns the number of pieces that have been downloaded and verified."
   [piece-state]
@@ -311,11 +306,6 @@
   :args (s/cat :piece-state ::piece-state)
   :ret  nat-int?
   :fn   #(= (:ret %) (count (-> % :args :piece-state :needed))))
-
-(s/fdef in-flight-count
-  :args (s/cat :piece-state ::piece-state)
-  :ret  nat-int?
-  :fn   #(= (:ret %) (count (-> % :args :piece-state :in-flight))))
 
 (s/fdef verified-count
   :args (s/cat :piece-state ::piece-state)
