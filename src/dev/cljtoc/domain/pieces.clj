@@ -194,7 +194,7 @@
         original-total (-> % :args :piece-state :total-pieces)]
     (or (keyword? (:error result))
         (and (= (:total-pieces (:ok result)) original-total)
-             (partition-sum-valid? (:ok result))))))
+             (valid-partition? (:ok result))))))
 
 ;; ============================================================================
 ;; State Initialization (US1)
@@ -506,26 +506,25 @@
   [blocks expected-length]
   (if (empty? blocks)
     (piece-error :invalid-input "No blocks to assemble")
-    (let [sorted (sort-by :offset blocks)
-          malformed (keep #(block-shape-error % expected-length) sorted)]
-      (if-let [first-error (first malformed)]
-        first-error
-        (let [result (byte-array expected-length)]
-          (loop [expected-offset 0
-                 remaining sorted]
-            (if (empty? remaining)
-              (if (= expected-offset expected-length)
-                {:ok result}
-                (piece-error :incomplete-piece
-                             (str "Blocks cover " expected-offset " of " expected-length " bytes")))
-              (let [{:keys [offset data]} (first remaining)
-                    data-len (alength ^bytes data)]
-                (if (not= offset expected-offset)
-                  (piece-error :gap-in-blocks
-                               (str "Expected offset " expected-offset " but got " offset))
-                  (do
-                    (System/arraycopy data 0 result offset data-len)
-                    (recur (+ expected-offset data-len) (rest remaining))))))))))))
+    (if-let [first-error (some #(block-shape-error % expected-length) blocks)]
+      first-error
+      (let [sorted (sort-by :offset blocks)
+            result (byte-array expected-length)]
+        (loop [expected-offset 0
+               remaining sorted]
+          (if (empty? remaining)
+            (if (= expected-offset expected-length)
+              {:ok result}
+              (piece-error :incomplete-piece
+                           (str "Blocks cover " expected-offset " of " expected-length " bytes")))
+            (let [{:keys [offset data]} (first remaining)
+                  data-len (alength ^bytes data)]
+              (if (not= offset expected-offset)
+                (piece-error :gap-in-blocks
+                             (str "Expected offset " expected-offset " but got " offset))
+                (do
+                  (System/arraycopy data 0 result offset data-len)
+                  (recur (+ expected-offset data-len) (rest remaining)))))))))))
 
 (s/fdef assemble-piece
   :args (s/cat :blocks (s/coll-of map?) :expected-length pos-int?)

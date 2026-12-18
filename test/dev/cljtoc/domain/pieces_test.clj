@@ -567,6 +567,14 @@
           (empty? (set/intersection needed verified))
           (empty? (set/intersection in-flight verified))))))
 
+(deftest transition-contract-rejects-corrupt-success-test
+  (testing "a transition result with the right count and an out-of-range index is invalid"
+    (let [state (pieces/initial-piece-state 2)
+          corrupt-state (assoc state :needed #{1 99})]
+      (is (false? (#'pieces/transition-fn-valid?
+                   {:args {:piece-state state}
+                    :ret {:ok corrupt-state}}))))))
+
 ;; ---------------------------------------------------------------------------
 ;; assemble-piece: malformed blocks return envelopes, never throw
 ;; ---------------------------------------------------------------------------
@@ -594,6 +602,10 @@
       (is (= :invalid-block (:error result)))))
   (testing "a non-numeric offset returns an envelope"
     (let [result (pieces/assemble-piece [{:offset nil :data (byte-array 1)}] 4)]
+      (is (= :invalid-block (:error result)))))
+  (testing "a non-numeric offset among valid blocks returns an envelope"
+    (let [result (pieces/assemble-piece [{:offset 0 :data (byte-array 1)}
+                                         {:offset "1" :data (byte-array 1)}] 4)]
       (is (= :invalid-block (:error result)))))
   (testing "well-formed blocks still assemble"
     (let [result (pieces/assemble-piece [{:offset 0 :data (byte-array [1 2])}

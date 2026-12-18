@@ -207,6 +207,14 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 
 ---
 
+### Block Assembly
+
+#### `assemble-piece`
+
+`assemble-piece` validates each received block before ordering it by offset. A malformed offset returns `{:error :invalid-block ...}`, including when other blocks have valid offsets.
+
+---
+
 ### Integrity Verification
 
 #### `verify-piece`
