@@ -19,7 +19,7 @@
     ;; Transition a piece through the state machine
     (let [state2 (:ok (mark-in-flight state 7))
           state3 (:ok (mark-verified state2 7))]
-      (verified-count state3))  ;; => 1
+      (count (:verified state3)))  ;; => 1
 
     ;; Select rarest piece for a peer
     (select-piece state #{0 3 7} [#{0 3 7} #{3 7} #{7}])
@@ -213,11 +213,6 @@
 ;; State Queries (US1)
 ;; ============================================================================
 
-(defn verified-count
-  "Returns the number of pieces that have been downloaded and verified."
-  [piece-state]
-  (count (:verified piece-state)))
-
 (defn complete?
   "Returns true if and only if all pieces have been verified."
   [piece-state]
@@ -296,11 +291,6 @@
            (and (= total-pieces (count needed))
                 (empty? in-flight)
                 (empty? verified))))
-
-(s/fdef verified-count
-  :args (s/cat :piece-state ::piece-state)
-  :ret  nat-int?
-  :fn   #(= (:ret %) (count (-> % :args :piece-state :verified))))
 
 (s/fdef complete?
   :args (s/cat :piece-state ::piece-state)

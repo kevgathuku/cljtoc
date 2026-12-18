@@ -5,7 +5,6 @@
    network and no disk; the real path runs against the mock ports."
   (:require [clojure.test :refer [deftest is testing]]
             [dev.cljtoc.domain.bencode :as bencode]
-            [dev.cljtoc.domain.pieces :as pieces]
             [dev.cljtoc.orchestration.download :as download]
             [dev.cljtoc.protocol.peer :as peer]
             [dev.cljtoc.supervision.download-supervisor :as download-supervisor]
@@ -53,7 +52,7 @@
                   started
                   {})]
       (is (= :completed (:state result)))
-      (is (= 1 (pieces/verified-count (:piece-state result)))))))
+      (is (= 1 (count (:verified (:piece-state result))))))))
 
 (deftest a-crashed-peer-worker-is-restarted-test
   (testing "a peer worker that crashes is restarted and the download still completes"
@@ -84,7 +83,7 @@
                   started
                   {})]
       (is (= :completed (:state result)))
-      (is (= 1 (pieces/verified-count (:piece-state result)))))))
+      (is (= 1 (count (:verified (:piece-state result))))))))
 
 (deftest a-flapping-peer-is-dropped-when-its-budget-runs-out-test
   (testing "a peer whose worker keeps crashing is dropped instead of restarted forever"
@@ -173,7 +172,7 @@
                   {})]
       (is (= :completed (:state result))
           "the re-announced peer delivered the piece")
-      (is (= 1 (pieces/verified-count (:piece-state result)))))))
+      (is (= 1 (count (:verified (:piece-state result))))))))
 
 (deftest a-download-fails-only-after-the-re-announce-yields-nothing-test
   (testing "the download gives up when the trackers name nobody"
@@ -415,7 +414,7 @@
                           (throw (ex-info "coordinator crash" {})))})]
       (is (= :failed (:state result)))
       (is (= :restart-budget-exhausted (get-in result [:error :reason])))
-      (is (= 1 (pieces/verified-count (:piece-state result)))
+      (is (= 1 (count (:verified (:piece-state result))))
           "the verified piece survives the supervisor's give-up"))))
 
 (deftest supervise-download-reports-progress-to-its-caller-test

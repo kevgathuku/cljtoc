@@ -467,7 +467,7 @@
 
 (defn progress [time-port download]
   (let [piece-state (:piece-state download)
-        total (pieces/verified-count piece-state)
+        total (count (:verified piece-state))
         total-pieces (:total-pieces piece-state)
         percent (if (zero? total-pieces)
                   0.0
@@ -988,7 +988,7 @@
 
 (defn- print-download-progress [download active-peers]
   (let [ps (:piece-state download)
-        verified (pieces/verified-count ps)
+        verified (count (:verified ps))
         total (:total-pieces ps)
         pct (if (zero? total) 0.0 (* 100.0 (/ verified total)))
         stats (:stats download)]

@@ -88,17 +88,6 @@ All functions are pure and operate on in-memory data — no network, disk, or ti
 
 ### State Queries
 
-#### `verified-count`
-
-**Signatures**:
-```clojure
-(verified-count piece-state)  -> nat-int
-```
-
-**Contract**: Returns the number of verified pieces as a nonnegative integer.
-
----
-
 #### `complete?`
 
 **Signature**:

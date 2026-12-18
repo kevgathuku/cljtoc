@@ -1113,7 +1113,7 @@
                         15000 :timed-out)]
       (is (not= :timed-out result))
       (is (= :completed (:state result)))
-      (is (= 2 (pieces/verified-count (:piece-state result))))
+      (is (= 2 (count (:verified (:piece-state result)))))
       ;; The output layout carries the finished bytes; the piece cache is
       ;; evicted on completion (torrent-client-clj-0c9.23).
       (is (= (seq piece-0-bytes) (seq (mock-disk/get-output-piece disk 0))))
@@ -1382,7 +1382,7 @@
       (is (not= :timed-out result))
       (is (= :completed (:state result)))
       (is (seq @published) "the run published its state")
-      (is (= 1 (pieces/verified-count (:piece-state (:download (last @published)))))
+      (is (= 1 (count (:verified (:piece-state (:download (last @published))))))
           "the published state carries the verified piece, so a restart resumes from it"))))
 
 (deftest mock-init-refuses-uncompiled-layout-test
@@ -1531,7 +1531,7 @@
           result (scripted-run events (loop-download) disk {:time time})]
       (is (not= :timed-out result))
       (is (= :completed (:state result)))
-      (is (= 2 (pieces/verified-count (:piece-state result))))
+      (is (= 2 (count (:verified (:piece-state result)))))
       (is (= (seq (test-utils/to-bytes "abcd")) (seq (mock-disk/get-output-piece disk 0))))
       (is (= (seq (test-utils/to-bytes "efgh")) (seq (mock-disk/get-output-piece disk 1))))
       (is (nil? (mock-disk/get-piece disk (:info-hash (:torrent (loop-download))) 0))))))
@@ -1704,7 +1704,7 @@
                                {:pending-dials #{"peer-a" "peer-b"}})]
       (is (not= :timed-out result))
       (is (= :completed (:state result)))
-      (is (= 2 (pieces/verified-count (:piece-state result))))))
+      (is (= 2 (count (:verified (:piece-state result)))))))
   (testing "failure only after all dials resolve with zero connections"
     (let [disk (mock-disk/create)
           conn-stats (atom {:connected 0 :failed 0})
@@ -2334,7 +2334,7 @@
                               [:ok :piece-state])]
       (is (= #{} (:in-flight piece-state)))
       (is (= #{2 3} (:needed piece-state)))
-      (is (= 2 (pieces/verified-count piece-state))))))
+      (is (= 2 (count (:verified piece-state)))))))
 
 (deftest resume-download-never-reuses-the-exhausted-peer-set-test
   (testing "the peers on a failed record are the ones that just failed. With
@@ -2420,7 +2420,7 @@
                             (.toPath (io/file output-dir "cycle" name)))))]
       (is (not= :timed-out result))
       (is (= :completed (:state result)))
-      (is (= 3 (pieces/verified-count (:piece-state result))))
+      (is (= 3 (count (:verified (:piece-state result)))))
       (is (= (seq (test-utils/to-bytes "abcdef")) (read-file "a.bin")))
       (is (= (seq (test-utils/to-bytes "ghijkl")) (read-file "b.bin"))))))
 
@@ -2522,7 +2522,7 @@
                         (.toPath (io/file output-dir "resumed"))))]
       (is (not= :timed-out result))
       (is (= :completed (:state result)))
-      (is (= 2 (pieces/verified-count (:piece-state result))))
+      (is (= 2 (count (:verified (:piece-state result)))))
       (is (= (seq (test-utils/to-bytes "abcdefgh")) on-disk)))))
 
 (deftest run-subtree-closes-its-peers-when-the-coordinator-crashes-test

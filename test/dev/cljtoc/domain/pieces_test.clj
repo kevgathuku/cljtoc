@@ -57,7 +57,7 @@
         (is (not (contains? (:in-flight state3) 2)))
         (is (contains? (:verified state3) 2))
         (is (= 0 (count (:in-flight state3))))
-        (is (= 1 (pieces/verified-count state3)))))))
+        (is (= 1 (count (:verified state3))))))))
 
 (deftest requeue-piece-test
   (testing "failed in-flight piece returns to needed"
@@ -141,7 +141,7 @@
          state2r (:ok (pieces/requeue-piece state1 piece))
          sum     (fn [s] (+ (count (:needed s))
                             (count (:in-flight s))
-                            (pieces/verified-count s)))]
+                            (count (:verified s))))]
      (and (= total (sum state0))
           (= total (sum state1))
           (= total (sum state2v))
@@ -402,7 +402,7 @@
           _      (is (= 0 (count (:needed state2))))
           _      (is (= 1 (count (:in-flight state2))))
           state3 (:ok (pieces/mark-verified state2 0))]
-      (is (= 1 (pieces/verified-count state3)))
+      (is (= 1 (count (:verified state3))))
       (is (true? (pieces/complete? state3))))))
 
 (deftest identical-peer-bitfields-test
@@ -464,7 +464,7 @@
       (let [state3 (:ok result)]
         (is (not (contains? (:verified state3) 2)))
         (is (contains? (:needed state3) 2))
-        (is (= 0 (pieces/verified-count state3)))
+        (is (= 0 (count (:verified state3))))
         (is (= 5 (count (:needed state3))))))))
 
 ;; ---------------------------------------------------------------------------
@@ -541,7 +541,6 @@
   (testing "every check-grade pieces fdef holds over generated inputs"
     (let [failures (test-utils/check-fdefs
                     '[dev.cljtoc.domain.pieces/initial-piece-state
-                      dev.cljtoc.domain.pieces/verified-count
                       dev.cljtoc.domain.pieces/complete?
                       dev.cljtoc.domain.pieces/mark-in-flight
                       dev.cljtoc.domain.pieces/mark-verified
