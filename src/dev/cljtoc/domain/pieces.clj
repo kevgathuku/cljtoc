@@ -209,6 +209,14 @@
                 #{}
                 #{}))
 
+(s/fdef initial-piece-state
+  :args (s/cat :total-pieces ::total-pieces)
+  :ret  ::piece-state
+  :fn   #(let [{:keys [total-pieces needed in-flight verified]} (:ret %)]
+           (and (= total-pieces (count needed))
+                (empty? in-flight)
+                (empty? verified))))
+
 ;; ============================================================================
 ;; State Queries (US1)
 ;; ============================================================================
@@ -217,6 +225,12 @@
   "Returns true if and only if all pieces have been verified."
   [piece-state]
   (= (count (:verified piece-state)) (:total-pieces piece-state)))
+
+(s/fdef complete?
+  :args (s/cat :piece-state ::piece-state)
+  :ret  boolean?
+  :fn   #(= (:ret %) (= (-> % :args :piece-state :total-pieces)
+                        (count (-> % :args :piece-state :verified)))))
 
 ;; ============================================================================
 ;; State Transitions (US1)
@@ -234,6 +248,11 @@
     (piece-error :invalid-transition
                  (str "Piece " piece-index " is not in needed; cannot mark in-flight"))))
 
+(s/fdef mark-in-flight
+  :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
+  :ret  map?
+  :fn   transition-fn-valid?)
+
 (defn mark-verified
   "Moves piece-index from in-flight → verified.
   Returns {:ok new-state} or {:error :invalid-transition :message string}
@@ -246,6 +265,11 @@
     (piece-error :invalid-transition
                  (str "Piece " piece-index " is not in-flight; cannot mark verified"))))
 
+(s/fdef mark-verified
+  :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
+  :ret  map?
+  :fn   transition-fn-valid?)
+
 (defn requeue-piece
   "Moves piece-index from in-flight → needed (on download failure or cancellation).
    Returns {:ok new-state} or {:error :invalid-transition :message string}
@@ -257,6 +281,11 @@
              (update :needed conj piece-index))}
     (piece-error :invalid-transition
                  (str "Piece " piece-index " is not in-flight; cannot requeue"))))
+
+(s/fdef requeue-piece
+  :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
+  :ret  map?
+  :fn   transition-fn-valid?)
 
 (defn requeue-verified
   "Moves piece-index from verified → needed.
@@ -276,39 +305,6 @@
                  (str "Piece " piece-index " is not verified; cannot requeue"))))
 
 (s/fdef requeue-verified
-  :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
-  :ret  map?
-  :fn   transition-fn-valid?)
-
-;; ============================================================================
-;; Function Specs (US1)
-;; ============================================================================
-
-(s/fdef initial-piece-state
-  :args (s/cat :total-pieces ::total-pieces)
-  :ret  ::piece-state
-  :fn   #(let [{:keys [total-pieces needed in-flight verified]} (:ret %)]
-           (and (= total-pieces (count needed))
-                (empty? in-flight)
-                (empty? verified))))
-
-(s/fdef complete?
-  :args (s/cat :piece-state ::piece-state)
-  :ret  boolean?
-  :fn   #(= (:ret %) (= (-> % :args :piece-state :total-pieces)
-                        (count (-> % :args :piece-state :verified)))))
-
-(s/fdef mark-in-flight
-  :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
-  :ret  map?
-  :fn   transition-fn-valid?)
-
-(s/fdef mark-verified
-  :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
-  :ret  map?
-  :fn   transition-fn-valid?)
-
-(s/fdef requeue-piece
   :args (s/cat :piece-state ::piece-state :piece-index ::piece-index)
   :ret  map?
   :fn   transition-fn-valid?)
@@ -545,6 +541,10 @@
          (count (:in-flight piece-state)))
       threshold))
 
+(s/fdef endgame?
+  :args (s/cat :piece-state ::piece-state :threshold nat-int?)
+  :ret  boolean?)
+
 (defn select-pieces-endgame
   "Returns all pieces the peer has that are in needed OR in-flight (for
   duplicate requesting in endgame mode). Returns {:ok [piece-index ...]}
@@ -553,10 +553,6 @@
   (let [remaining (set/union (:needed piece-state) (:in-flight piece-state))
         selected  (set/intersection (set peer-available) remaining)]
     {:ok (vec (sort selected))}))
-
-(s/fdef endgame?
-  :args (s/cat :piece-state ::piece-state :threshold nat-int?)
-  :ret  boolean?)
 
 (s/fdef select-pieces-endgame
   :args (s/cat :piece-state    ::piece-state
